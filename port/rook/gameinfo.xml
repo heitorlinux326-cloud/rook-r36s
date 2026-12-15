@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<gameList>
+  <game>
+    <path>./Rook.sh</path>
+    <name>Rook</name>
+    <desc>Open-source Roblox engine reimplementation. Play your own places offline. SDL2/KMSDRM video for dArkOSRE/ArkOS. Experimental - see README in the port folder.</desc>
+    <image>./rook/screenshot.png</image>
+  </game>
+</gameList>

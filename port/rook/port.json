@@ -1,0 +1,23 @@
+{
+  "version": 3,
+  "name": "rook.zip",
+  "items": [
+    "Rook.sh",
+    "rook"
+  ],
+  "items_opt": null,
+  "attr": {
+    "title": "Rook",
+    "desc": "Open-source reimplementation of the Roblox engine (Rust). Play your own Roblox places (.rbxl) offline on the R36S. Put place files in rook/places/. SDL2/KMSDRM video for dArkOSRE/ArkOS - experimental, see README.",
+    "inst": "Copy your .rbxl/.rbxlx place files into rook/places/ on the card. The first place found is opened; an example place is included.",
+    "genres": [
+      "simulation"
+    ],
+    "porter": "Heitor (HTML2R36S)",
+    "image": null,
+    "rtr": true,
+    "exp": false,
+    "runtime": null,
+    "reqs": []
+  }
+}

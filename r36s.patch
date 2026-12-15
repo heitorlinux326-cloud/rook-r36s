@@ -1,0 +1,850 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index b25a90a..66aa8ee 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -1581,6 +1581,17 @@ dependencies = [
+  "windows 0.62.2",
+ ]
+ 
++[[package]]
++name = "gl_generator"
++version = "0.14.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "1a95dfc23a2b4a9a2f5ab41d194f8bfda3cabec42af4e39f08c339eb2a0c124d"
++dependencies = [
++ "khronos_api",
++ "log",
++ "xml-rs 0.8.29",
++]
++
+ [[package]]
+ name = "glam"
+ version = "0.30.10"
+@@ -1628,6 +1639,27 @@ version = "0.3.4"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "e4eba85ea1d0a966a983acd07deee566e67395d2d96b6fb39e62b5a833f1eb0b"
+ 
++[[package]]
++name = "glow"
++version = "0.17.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "29038e1c483364cc6bb3cf78feee1816002e127c331a1eec55a4d202b9e1adb5"
++dependencies = [
++ "js-sys",
++ "slotmap",
++ "wasm-bindgen",
++ "web-sys",
++]
++
++[[package]]
++name = "glutin_wgl_sys"
++version = "0.6.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "2c4ee00b289aba7a9e5306d57c2d05499b2e5dc427f84ac708bd2c090212cf3e"
++dependencies = [
++ "gl_generator",
++]
++
+ [[package]]
+ name = "gpu-allocator"
+ version = "0.28.0"
+@@ -2020,6 +2052,23 @@ dependencies = [
+  "log",
+ ]
+ 
++[[package]]
++name = "khronos-egl"
++version = "6.0.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "6aae1df220ece3c0ada96b8153459b67eebe9ae9212258bb0134ae60416fdf76"
++dependencies = [
++ "libc",
++ "libloading",
++ "pkg-config",
++]
++
++[[package]]
++name = "khronos_api"
++version = "3.1.0"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
++
+ [[package]]
+ name = "kurbo"
+ version = "0.11.3"
+@@ -3572,7 +3621,7 @@ dependencies = [
+  "rbx_dom_weak",
+  "rbx_reflection",
+  "rbx_reflection_database",
+- "xml-rs",
++ "xml-rs 1.0.0",
+ ]
+ 
+ [[package]]
+@@ -5592,6 +5641,7 @@ dependencies = [
+  "smallvec",
+  "thiserror 2.0.21",
+  "wgpu-core-deps-apple",
++ "wgpu-core-deps-emscripten",
+  "wgpu-core-deps-windows-linux-android",
+  "wgpu-hal",
+  "wgpu-naga-bridge",
+@@ -5607,6 +5657,15 @@ dependencies = [
+  "wgpu-hal",
+ ]
+ 
++[[package]]
++name = "wgpu-core-deps-emscripten"
++version = "30.0.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "55ccf093bd215ae9dc4f96df293e675513ac1f2569f8293a2911cc34ca3505d1"
++dependencies = [
++ "wgpu-hal",
++]
++
+ [[package]]
+ name = "wgpu-core-deps-windows-linux-android"
+ version = "30.0.1"
+@@ -5631,13 +5690,18 @@ dependencies = [
+  "bytemuck",
+  "cfg-if",
+  "cfg_aliases",
++ "glow",
++ "glutin_wgl_sys",
+  "gpu-allocator",
+  "hashbrown 0.17.1",
++ "js-sys",
++ "khronos-egl",
+  "libc",
+  "libloading",
+  "log",
+  "naga",
+  "naga-types",
++ "ndk-sys 0.6.0+11769913",
+  "objc2 0.6.5",
+  "objc2-core-foundation",
+  "objc2-core-graphics",
+@@ -5657,10 +5721,14 @@ dependencies = [
+  "smallvec",
+  "static_assertions",
+  "thiserror 2.0.21",
++ "wasm-bindgen",
++ "wayland-sys",
++ "web-sys",
+  "wgpu-naga-bridge",
+  "wgpu-types",
+  "windows 0.62.2",
+  "windows-core 0.62.2",
++ "windows-result 0.4.1",
+ ]
+ 
+ [[package]]
+@@ -6215,6 +6283,12 @@ version = "1.4.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "2f45bb2c13fec6a6cb4c0f76a7e94839e110a14ec803ec2940777a94c347bc52"
+ 
++[[package]]
++name = "xml-rs"
++version = "0.8.29"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "e450f9b2ed1dff33c94c12589a87338689467b9c4f5d8a5710bd09a847d2c8a7"
++
+ [[package]]
+ name = "xml-rs"
+ version = "1.0.0"
+diff --git a/Cargo.toml b/Cargo.toml
+index 476eb93..1e3b64c 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -132,7 +132,7 @@ windows-core = "0.62"
+ # Rendering
+ # Rook draws through DX12, Vulkan or Metal; leaving out the GL backend and
+ # its shader translator saves a few megabytes of every exe.
+-wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "dx12", "metal", "vulkan", "wgsl"] }
++wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "dx12", "metal", "vulkan", "gles", "wgsl"] }
+ winit = "0.30"
+ # Gamepads: Windows.Gaming.Input on Windows (its default `wgi`).
+ gilrs = "0.11.2"
+diff --git a/apps/rook-player/Cargo.toml b/apps/rook-player/Cargo.toml
+index e3fc3a3..6e6fa09 100644
+--- a/apps/rook-player/Cargo.toml
++++ b/apps/rook-player/Cargo.toml
+@@ -17,7 +17,7 @@ path = "src/main.rs"
+ [dependencies]
+ fs-err.workspace = true
+ rook-types.workspace = true
+-rook-client = { workspace = true, features = ["window"] }
++rook-client = { workspace = true, features = ["window", "sdl"] }
+ rook-scene.workspace = true
+ rook-platform = { workspace = true, features = ["native"] }
+ rook-content.workspace = true
+diff --git a/apps/rook-player/src/main.rs b/apps/rook-player/src/main.rs
+index 6b7c7be..e9b226e 100644
+--- a/apps/rook-player/src/main.rs
++++ b/apps/rook-player/src/main.rs
+@@ -242,6 +242,28 @@ fn play(args: &Args) -> anyhow::Result<()> {
+         // The player's settings, which only a window's player changes.
+         setup.user_settings =
+             rook_engine::data_folder::DataDir::locate().map(|d| d.user_settings());
++        // R36S patch: no Wayland/X11 (dArkOSRE is bare KMSDRM) means
++        // winit cannot open a window; use the SDL2 frontend instead.
++        // `ROOK_SDL=1` forces it, `ROOK_SDL=0` disables the fallback.
++        #[cfg(target_os = "linux")]
++        {
++            let forced = std::env::var("ROOK_SDL").ok();
++            let no_display = std::env::var_os("WAYLAND_DISPLAY").is_none()
++                && std::env::var_os("DISPLAY").is_none();
++            if forced.as_deref() == Some("1") || (no_display && forced.as_deref() != Some("0")) {
++                eprintln!("rook-player: SDL2/KMSDRM frontend (no Wayland/X11 session)");
++                return rook_client::sdl::run(
++                    rook_client::sdl::Options {
++                        place: args.place.clone(),
++                        start: args.start(),
++                        framerate_cap: args.framerate_cap(),
++                        volume: args.volume,
++                    },
++                    setup,
++                    install,
++                );
++            }
++        }
+         return rook_client::window::run(EventLoop::new()?, args.window(), setup, install);
+     }
+     let name = place_name(&args.place);
+diff --git a/crates/rook-client/Cargo.toml b/crates/rook-client/Cargo.toml
+index 2247cb9..199bdf9 100644
+--- a/crates/rook-client/Cargo.toml
++++ b/crates/rook-client/Cargo.toml
+@@ -10,6 +10,8 @@ rust-version.workspace = true
+ 
+ [features]
+ window = ["dep:winit", "dep:gilrs", "dep:windows-sys", "rook-audio/output"]
++# SDL2/KMSDRM frontend for handhelds without Wayland/X11 (R36S patch).
++sdl = ["rook-audio/output"]
+ # The `>` prompt in the terminal that runs Luau in the open place.
+ repl = ["rook-engine/repl"]
+ 
+diff --git a/crates/rook-client/src/lib.rs b/crates/rook-client/src/lib.rs
+index ea1d550..6f6bdf3 100644
+--- a/crates/rook-client/src/lib.rs
++++ b/crates/rook-client/src/lib.rs
+@@ -11,6 +11,8 @@ mod start;
+ mod stats;
+ #[cfg(feature = "window")]
+ pub mod window;
++#[cfg(all(feature = "sdl", target_os = "linux"))]
++pub mod sdl;
+ 
+ pub use bench::{Bench, bench};
+ pub use game::{Game, Loading, Setup, place_name};
+diff --git a/crates/rook-client/src/sdl.rs b/crates/rook-client/src/sdl.rs
+new file mode 100644
+index 0000000..ce731f0
+--- /dev/null
++++ b/crates/rook-client/src/sdl.rs
+@@ -0,0 +1,574 @@
++//! SDL2 frontend for handhelds with no Wayland/X11 (R36S + dArkOSRE):
++//! winit has no KMSDRM backend, so this draws offscreen through the
++//! existing headless wgpu renderer (`render_to_image`, GLES on the
++//! Mali) and presents the pixels with an SDL2 streaming texture.
++//! SDL2's KMSDRM video driver is the display path every PortMaster
++//! port uses on ArkOS-family firmware. Input comes from SDL events
++//! (keyboard/mouse, e.g. via gptokeyb) and SDL game controllers,
++//! translated to the same `InputEvent`s the winit window sends.
++//!
++//! Raw FFI on purpose: no new crates, and the binary links the
++//! firmware's libSDL2-2.0.so.0, like other PortMaster ports.
++
++#![allow(non_snake_case, dead_code, unsafe_code)]
++
++use std::ffi::{CStr, CString};
++use std::os::raw::{c_char, c_int, c_void};
++use std::path::PathBuf;
++use std::time::{Duration, Instant};
++
++use anyhow::{Context, bail};
++use glam::{Mat3, Vec3};
++use rook_engine::{GamepadAxis, InputEvent};
++use rook_render::{Camera, Renderer};
++use rook_scene::{Installed, SceneCache};
++use rook_types::GamepadKey;
++
++use crate::game::{Game, Setup};
++use crate::start::{Start, prepare};
++
++#[derive(Debug, Clone)]
++pub struct Options {
++    pub place: PathBuf,
++    pub start: Start,
++    /// Frames per second cap; `None` or <= 0 means 30 (handheld default).
++    pub framerate_cap: Option<i32>,
++    pub volume: Option<f32>,
++}
++
++// ---- SDL2 FFI (only what this frontend uses) ----
++
++#[link(name = "SDL2")]
++unsafe extern "C" {
++    fn SDL_Init(flags: u32) -> c_int;
++    fn SDL_Quit();
++    fn SDL_GetError() -> *const c_char;
++    fn SDL_CreateWindow(
++        title: *const c_char,
++        x: c_int,
++        y: c_int,
++        w: c_int,
++        h: c_int,
++        flags: u32,
++    ) -> *mut c_void;
++    fn SDL_DestroyWindow(window: *mut c_void);
++    fn SDL_CreateRenderer(window: *mut c_void, index: c_int, flags: u32) -> *mut c_void;
++    fn SDL_DestroyRenderer(renderer: *mut c_void);
++    fn SDL_CreateTexture(
++        renderer: *mut c_void,
++        format: u32,
++        access: c_int,
++        w: c_int,
++        h: c_int,
++    ) -> *mut c_void;
++    fn SDL_DestroyTexture(texture: *mut c_void);
++    fn SDL_UpdateTexture(
++        texture: *mut c_void,
++        rect: *const c_void,
++        pixels: *const c_void,
++        pitch: c_int,
++    ) -> c_int;
++    fn SDL_RenderClear(renderer: *mut c_void) -> c_int;
++    fn SDL_RenderCopy(
++        renderer: *mut c_void,
++        texture: *mut c_void,
++        src: *const c_void,
++        dst: *const c_void,
++    ) -> c_int;
++    fn SDL_RenderPresent(renderer: *mut c_void);
++    fn SDL_PollEvent(event: *mut u8) -> c_int;
++    fn SDL_ShowCursor(toggle: c_int) -> c_int;
++    fn SDL_NumJoysticks() -> c_int;
++    fn SDL_IsGameController(index: c_int) -> c_int;
++    fn SDL_GameControllerOpen(index: c_int) -> *mut c_void;
++    fn SDL_GameControllerClose(controller: *mut c_void);
++    fn SDL_JoystickInstanceID(joystick: *mut c_void) -> i32;
++    fn SDL_GameControllerGetJoystick(controller: *mut c_void) -> *mut c_void;
++    fn SDL_GetCurrentVideoDriver() -> *const c_char;
++}
++
++const SDL_INIT_VIDEO: u32 = 0x0000_0020;
++const SDL_INIT_GAMECONTROLLER: u32 = 0x0000_2000;
++const SDL_WINDOW_FULLSCREEN_DESKTOP: u32 = 0x0000_1001;
++const SDL_WINDOW_SHOWN: u32 = 0x0000_0004;
++const SDL_RENDERER_SOFTWARE: u32 = 0x0000_0001;
++const SDL_RENDERER_ACCELERATED: u32 = 0x0000_0002;
++const SDL_TEXTUREACCESS_STREAMING: c_int = 1;
++/// SDL_PIXELFORMAT_ABGR8888, which is RGBA byte order on little-endian:
++/// exactly what `render_to_image` returns.
++const SDL_PIXELFORMAT_ABGR8888: u32 = 0x1676_2004;
++
++const SDL_QUIT: u32 = 0x100;
++const SDL_KEYDOWN: u32 = 0x300;
++const SDL_KEYUP: u32 = 0x301;
++const SDL_MOUSEMOTION: u32 = 0x400;
++const SDL_MOUSEBUTTONDOWN: u32 = 0x401;
++const SDL_MOUSEBUTTONUP: u32 = 0x402;
++const SDL_MOUSEWHEEL: u32 = 0x403;
++const SDL_CONTROLLERAXISMOTION: u32 = 0x650;
++const SDL_CONTROLLERBUTTONDOWN: u32 = 0x651;
++const SDL_CONTROLLERBUTTONUP: u32 = 0x652;
++const SDL_CONTROLLERDEVICEADDED: u32 = 0x653;
++const SDL_CONTROLLERDEVICEREMOVED: u32 = 0x654;
++
++fn sdl_error() -> String {
++    unsafe {
++        let ptr = SDL_GetError();
++        if ptr.is_null() {
++            "unknown SDL error".into()
++        } else {
++            CStr::from_ptr(ptr).to_string_lossy().into_owned()
++        }
++    }
++}
++
++/// SDL scancode -> Roblox `Enum.KeyCode` name, for the keys a handheld
++/// (via gptokeyb) or a USB keyboard realistically sends.
++fn key_name(scancode: i32) -> Option<&'static str> {
++    Some(match scancode {
++        4..=29 => [
++            "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P",
++            "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z",
++        ][(scancode - 4) as usize],
++        30..=38 => ["One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"]
++            [(scancode - 30) as usize],
++        39 => "Zero",
++        40 => "Return",
++        41 => "Escape",
++        42 => "Backspace",
++        43 => "Tab",
++        44 => "Space",
++        79 => "Right",
++        80 => "Left",
++        81 => "Down",
++        82 => "Up",
++        224 => "LeftControl",
++        225 => "LeftShift",
++        226 => "LeftAlt",
++        228 => "RightControl",
++        229 => "RightShift",
++        _ => return None,
++    })
++}
++
++/// SDL controller button index -> Roblox gamepad key.
++fn pad_button(index: u8) -> Option<GamepadKey> {
++    Some(match index {
++        0 => GamepadKey::ButtonA,
++        1 => GamepadKey::ButtonB,
++        2 => GamepadKey::ButtonX,
++        3 => GamepadKey::ButtonY,
++        4 => GamepadKey::ButtonSelect,
++        5 => GamepadKey::ButtonCenter,
++        6 => GamepadKey::ButtonStart,
++        7 => GamepadKey::ButtonL3,
++        8 => GamepadKey::ButtonR3,
++        9 => GamepadKey::ButtonL1,
++        10 => GamepadKey::ButtonR1,
++        11 => GamepadKey::DPadUp,
++        12 => GamepadKey::DPadDown,
++        13 => GamepadKey::DPadLeft,
++        14 => GamepadKey::DPadRight,
++        _ => return None,
++    })
++}
++
++const PAD_KEYS: &[GamepadKey] = &[
++    GamepadKey::ButtonA,
++    GamepadKey::ButtonB,
++    GamepadKey::ButtonX,
++    GamepadKey::ButtonY,
++    GamepadKey::ButtonSelect,
++    GamepadKey::ButtonStart,
++    GamepadKey::ButtonL1,
++    GamepadKey::ButtonR1,
++    GamepadKey::ButtonL2,
++    GamepadKey::ButtonR2,
++    GamepadKey::ButtonL3,
++    GamepadKey::ButtonR3,
++    GamepadKey::DPadUp,
++    GamepadKey::DPadDown,
++    GamepadKey::DPadLeft,
++    GamepadKey::DPadRight,
++    GamepadKey::Thumbstick1,
++    GamepadKey::Thumbstick2,
++];
++
++struct Display {
++    window: *mut c_void,
++    renderer: *mut c_void,
++    texture: *mut c_void,
++    width: u32,
++    height: u32,
++}
++
++impl Display {
++    fn open(width: u32, height: u32) -> anyhow::Result<Self> {
++        unsafe {
++            if SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0 {
++                bail!("SDL_Init failed: {}", sdl_error());
++            }
++            let driver = SDL_GetCurrentVideoDriver();
++            if !driver.is_null() {
++                eprintln!(
++                    "rook-sdl: SDL video driver: {}",
++                    CStr::from_ptr(driver).to_string_lossy()
++                );
++            }
++            let title = CString::new("Rook").unwrap();
++            let window = SDL_CreateWindow(
++                title.as_ptr(),
++                0,
++                0,
++                width as c_int,
++                height as c_int,
++                SDL_WINDOW_FULLSCREEN_DESKTOP | SDL_WINDOW_SHOWN,
++            );
++            if window.is_null() {
++                bail!("SDL_CreateWindow failed: {}", sdl_error());
++            }
++            // Accelerated (GLES on KMSDRM) first, software as fallback:
++            // either way we only blit one streaming texture.
++            let mut renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_ACCELERATED);
++            if renderer.is_null() {
++                eprintln!(
++                    "rook-sdl: accelerated renderer failed ({}), trying software",
++                    sdl_error()
++                );
++                renderer = SDL_CreateRenderer(window, -1, SDL_RENDERER_SOFTWARE);
++            }
++            if renderer.is_null() {
++                bail!("SDL_CreateRenderer failed: {}", sdl_error());
++            }
++            let texture = SDL_CreateTexture(
++                renderer,
++                SDL_PIXELFORMAT_ABGR8888,
++                SDL_TEXTUREACCESS_STREAMING,
++                width as c_int,
++                height as c_int,
++            );
++            if texture.is_null() {
++                bail!("SDL_CreateTexture failed: {}", sdl_error());
++            }
++            SDL_ShowCursor(0);
++            Ok(Self {
++                window,
++                renderer,
++                texture,
++                width,
++                height,
++            })
++        }
++    }
++
++    fn present(&self, rgba: &[u8]) {
++        unsafe {
++            SDL_UpdateTexture(
++                self.texture,
++                std::ptr::null(),
++                rgba.as_ptr() as *const c_void,
++                (self.width * 4) as c_int,
++            );
++            SDL_RenderClear(self.renderer);
++            SDL_RenderCopy(
++                self.renderer,
++                self.texture,
++                std::ptr::null(),
++                std::ptr::null(),
++            );
++            SDL_RenderPresent(self.renderer);
++        }
++    }
++}
++
++impl Drop for Display {
++    fn drop(&mut self) {
++        unsafe {
++            SDL_DestroyTexture(self.texture);
++            SDL_DestroyRenderer(self.renderer);
++            SDL_DestroyWindow(self.window);
++            SDL_Quit();
++        }
++    }
++}
++
++/// Open every SDL game controller present; returns (instance id, handle).
++fn open_controllers() -> Vec<(i32, *mut c_void)> {
++    let mut pads = Vec::new();
++    unsafe {
++        for i in 0..SDL_NumJoysticks() {
++            if SDL_IsGameController(i) == 0 {
++                continue;
++            }
++            let controller = SDL_GameControllerOpen(i);
++            if controller.is_null() {
++                continue;
++            }
++            let id = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller));
++            pads.push((id, controller));
++        }
++    }
++    pads
++}
++
++pub fn run(options: Options, setup: Setup, install: Installed) -> anyhow::Result<()> {
++    let (width, height) = (options.start.width.max(1), options.start.height.max(1));
++    let name = crate::place_name(&options.place);
++    let mut game = Game::load(&options.place, &setup)
++        .map_err(|e| e.context(format!("Couldn't open {name}")))?;
++    let (mut scene, mut camera) = prepare(&mut game, &options.start, &setup.content);
++
++    // Display first: SDL/KMSDRM claims the screen, then wgpu opens its
++    // own EGL context for offscreen rendering.
++    let display = Display::open(width, height)?;
++    let mut renderer = Renderer::headless().context("offscreen wgpu renderer")?;
++    crate::note_gpu(&renderer);
++    install.apply(&mut renderer);
++    renderer.set_quality(options.start.quality);
++    scene.show_all(&mut renderer);
++    game.set_viewport(width, height);
++    game.free_run();
++    game.input(InputEvent::Focus { focused: true });
++
++    let mut audio = rook_engine::settings::audio_device(None).map(|device| {
++        rook_audio::Output::new(device, options.volume.unwrap_or(1.0).clamp(0.0, 1.0))
++    });
++    let mut heard = false;
++
++    let mut pads = open_controllers();
++    for (slot, _) in pads.iter().enumerate() {
++        game.input(InputEvent::GamepadConnected {
++            pad: slot,
++            kind: Default::default(),
++            supported: PAD_KEYS.to_vec(),
++        });
++    }
++    eprintln!("rook-sdl: {} game controller(s)", pads.len());
++
++    let cap = match options.framerate_cap {
++        Some(fps) if fps > 0 => fps as f64,
++        _ => 30.0,
++    };
++    let frame_period = Duration::from_secs_f64(1.0 / cap);
++    let mut clock = 0.0f64;
++    let mut last = Instant::now();
++    let mut held_keys: Vec<&'static str> = Vec::new();
++    let mut looking = false;
++    let mut quit = false;
++
++    while !quit {
++        let frame_start = Instant::now();
++        let dt = (frame_start - last).as_secs_f64().min(0.1);
++        last = frame_start;
++        clock += dt;
++
++        // --- SDL events -> game input ---
++        let mut event = [0u8; 56];
++        while unsafe { SDL_PollEvent(event.as_mut_ptr()) } != 0 {
++            let kind = u32::from_ne_bytes(event[0..4].try_into().unwrap());
++            let i32_at = |off: usize| i32::from_ne_bytes(event[off..off + 4].try_into().unwrap());
++            match kind {
++                SDL_QUIT => quit = true,
++                SDL_KEYDOWN | SDL_KEYUP => {
++                    let down = kind == SDL_KEYDOWN;
++                    if let Some(code) = key_name(i32_at(16)) {
++                        if down {
++                            if !held_keys.contains(&code) {
++                                held_keys.push(code);
++                            }
++                        } else {
++                            held_keys.retain(|k| *k != code);
++                        }
++                        game.input(InputEvent::Key {
++                            code: code.to_string(),
++                            down,
++                        });
++                    }
++                }
++                SDL_MOUSEMOTION => {
++                    let (x, y) = (i32_at(20) as f32, i32_at(24) as f32);
++                    game.input(InputEvent::MouseMove { x, y });
++                    if looking {
++                        let (dx, dy) = (i32_at(28) as f32, i32_at(32) as f32);
++                        game.input(InputEvent::MouseMotion { dx, dy });
++                        turn_camera(&mut camera, dx, dy);
++                    }
++                }
++                SDL_MOUSEBUTTONDOWN | SDL_MOUSEBUTTONUP => {
++                    let down = kind == SDL_MOUSEBUTTONDOWN;
++                    let button = event[16];
++                    if button == 3 {
++                        looking = down;
++                    }
++                    game.input(InputEvent::MouseButton { button, down });
++                }
++                SDL_MOUSEWHEEL => {
++                    game.input(InputEvent::Wheel {
++                        delta: i32_at(20) as f32,
++                    });
++                }
++                SDL_CONTROLLERBUTTONDOWN | SDL_CONTROLLERBUTTONUP => {
++                    if let Some(key) = pad_button(event[12]) {
++                        game.input(InputEvent::GamepadButton {
++                            pad: 0,
++                            key,
++                            down: kind == SDL_CONTROLLERBUTTONDOWN,
++                        });
++                    }
++                }
++                SDL_CONTROLLERAXISMOTION => {
++                    let axis = event[12];
++                    let raw = i16::from_ne_bytes(event[16..18].try_into().unwrap()) as f32;
++                    let value = (raw / 32767.0).clamp(-1.0, 1.0);
++                    let event = match axis {
++                        0 => Some(InputEvent::GamepadAxis {
++                            pad: 0,
++                            axis: GamepadAxis::StickX(0),
++                            value,
++                        }),
++                        // SDL stick Y is down-positive; Roblox is up-positive.
++                        1 => Some(InputEvent::GamepadAxis {
++                            pad: 0,
++                            axis: GamepadAxis::StickY(0),
++                            value: -value,
++                        }),
++                        2 => Some(InputEvent::GamepadAxis {
++                            pad: 0,
++                            axis: GamepadAxis::StickX(1),
++                            value,
++                        }),
++                        3 => Some(InputEvent::GamepadAxis {
++                            pad: 0,
++                            axis: GamepadAxis::StickY(1),
++                            value: -value,
++                        }),
++                        4 => Some(InputEvent::GamepadAxis {
++                            pad: 0,
++                            axis: GamepadAxis::Trigger(0),
++                            value: value.max(0.0),
++                        }),
++                        5 => Some(InputEvent::GamepadAxis {
++                            pad: 0,
++                            axis: GamepadAxis::Trigger(1),
++                            value: value.max(0.0),
++                        }),
++                        _ => None,
++                    };
++                    if let Some(event) = event {
++                        game.input(event);
++                    }
++                }
++                SDL_CONTROLLERDEVICEADDED => {
++                    for (id, handle) in open_controllers() {
++                        if !pads.iter().any(|(known, _)| *known == id) {
++                            game.input(InputEvent::GamepadConnected {
++                                pad: pads.len(),
++                                kind: Default::default(),
++                                supported: PAD_KEYS.to_vec(),
++                            });
++                            pads.push((id, handle));
++                        } else {
++                            unsafe { SDL_GameControllerClose(handle) };
++                        }
++                    }
++                }
++                SDL_CONTROLLERDEVICEREMOVED => {
++                    let id = i32_at(8);
++                    if let Some(pos) = pads.iter().position(|(known, _)| *known == id) {
++                        let (_, handle) = pads.remove(pos);
++                        unsafe { SDL_GameControllerClose(handle) };
++                        game.input(InputEvent::GamepadDisconnected { pad: pos });
++                    }
++                }
++                _ => {}
++            }
++        }
++
++        // --- step the game ---
++        game.advance(dt);
++
++        // Camera: the game's scripted camera when it has one, else a
++        // simple fly camera on WASD/QE (gptokeyb maps the sticks).
++        if let Some(view) = game.view().scripted_camera() {
++            camera = Camera {
++                position: view.cframe.position,
++                rotation: view.cframe.rotation,
++                fov_y: view.fov,
++                focus: Some(view.focus),
++            };
++        } else {
++            fly(&mut camera, &held_keys, dt as f32);
++        }
++
++        if let Some(audio) = &mut audio {
++            let hears = game.hears_anything();
++            if hears || heard {
++                audio.sync(&game.sounds());
++            }
++            heard = hears;
++        }
++
++        // --- draw offscreen, present through SDL ---
++        scene.set_view(&camera, width, height);
++        let update = scene.update(game.view_mut(), camera.position);
++        update.apply(&scene, &mut renderer);
++        let look = game.view().cursor_look();
++        scene.show_cursor(game.view(), &mut renderer, &look, None);
++        renderer.set_time((clock % 3600.0) as f32);
++        match renderer.render_to_image(width, height, &camera) {
++            Ok(pixels) => display.present(&pixels),
++            Err(e) => {
++                eprintln!("rook-sdl: render failed: {e}");
++                return Err(e.into());
++            }
++        }
++
++        let elapsed = frame_start.elapsed();
++        if elapsed < frame_period {
++            std::thread::sleep(frame_period - elapsed);
++        }
++    }
++
++    for (_, handle) in pads {
++        unsafe { SDL_GameControllerClose(handle) };
++    }
++    Ok(())
++}
++
++fn turn_camera(camera: &mut Camera, dx: f32, dy: f32) {
++    let yaw = Mat3::from_rotation_y(-dx * 0.005);
++    camera.rotation = yaw * camera.rotation;
++    let right = camera.rotation * Vec3::X;
++    let pitch = Mat3::from_axis_angle(right.normalize_or_zero(), -dy * 0.005);
++    camera.rotation = pitch * camera.rotation;
++}
++
++fn fly(camera: &mut Camera, held: &[&'static str], dt: f32) {
++    let speed = if held.contains(&"LeftShift") {
++        60.0
++    } else {
++        20.0
++    } * dt;
++    let forward = camera.forward();
++    let right = (camera.rotation * Vec3::X).normalize_or_zero();
++    let mut move_by = Vec3::ZERO;
++    if held.contains(&"W") || held.contains(&"Up") {
++        move_by += forward;
++    }
++    if held.contains(&"S") || held.contains(&"Down") {
++        move_by -= forward;
++    }
++    if held.contains(&"D") || held.contains(&"Right") {
++        move_by += right;
++    }
++    if held.contains(&"A") || held.contains(&"Left") {
++        move_by -= right;
++    }
++    if held.contains(&"E") {
++        move_by += Vec3::Y;
++    }
++    if held.contains(&"Q") {
++        move_by -= Vec3::Y;
++    }
++    camera.position += move_by.normalize_or_zero() * speed;
++}
+diff --git a/crates/rook-client/src/window.rs b/crates/rook-client/src/window.rs
+index 0bfc95d..fb30436 100644
+--- a/crates/rook-client/src/window.rs
++++ b/crates/rook-client/src/window.rs
+@@ -170,7 +170,7 @@ impl Gfx {
+             event_loop.create_window(
+                 Window::default_attributes()
+                     .with_title(title)
+-                    .with_inner_size(winit::dpi::LogicalSize::new(1280, 720))
++                    .with_inner_size(winit::dpi::LogicalSize::new(640, 480))
+                     // Shown once the game has drawn into it (`App::about_to_wait`).
+                     .with_visible(false),
+             )?,
+diff --git a/crates/rook-render/src/renderer/setup.rs b/crates/rook-render/src/renderer/setup.rs
+index abd0a11..d233fb8 100644
+--- a/crates/rook-render/src/renderer/setup.rs
++++ b/crates/rook-render/src/renderer/setup.rs
+@@ -233,10 +233,9 @@ impl Renderer {
+             | wgpu::Features::DEPTH32FLOAT_STENCIL8
+             | wgpu::Features::TEXTURE_COMPRESSION_BC;
+         let required_features = adapter.features() & wanted;
+-        let mut required_limits = wgpu::Limits {
+-            max_buffer_size: adapter.limits().max_buffer_size,
+-            ..Default::default()
+-        };
++        // R36S patch: ask only for what the adapter has. WebGPU default
++        // limits exceed Mali-G31 GLES limits and device creation fails.
++        let mut required_limits = adapter.limits();
+         if required_features.contains(wgpu::Features::TEXTURE_BINDING_ARRAY) {
+             let a = adapter.limits();
+             required_limits.max_binding_array_elements_per_shader_stage =
